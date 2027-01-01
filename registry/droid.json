@@ -1,0 +1,19 @@
+{
+  "id": "droid",
+  "name": "Factory Droid",
+  "enabled": true,
+  "verified": true,
+  "binary": "droid",
+  "install": "curl -fsSL https://app.factory.ai/cli | sh",
+  "detect": { "process": ["droid"], "env": ["FACTORY_SESSION_ID"] },
+  "home": "~/.factory",
+  "reads": { "instructions": "native", "skills": "native" },
+  "links": [],
+  "herdr": { "kind": "droid", "integration": false },
+  "headless": { "argv": ["droid", "exec", "{prompt}"], "writeArgs": ["--auto", "medium"] },
+  "interactive": { "argv": ["droid"], "writeArgs": ["--auto", "medium"] },
+  "notes": [
+    "Billed to Factory, not the Claude subscription, so it is the overflow agent when Claude Code hits its limit.",
+    "`droid exec` is read-only unless `--write` adds `--auto medium`; `droid exec -s <session-id> \"...\"` continues a run."
+  ]
+}

@@ -1,0 +1,1357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan</title>
+<style nonce="{{nonce}}">
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f6f4, #15181a);
+  --surface: light-dark(#ffffff, #1d2124);
+  --raised: light-dark(#eceeea, #282d31);
+  --ink: light-dark(#1c2321, #e6e9e7);
+  --muted: light-dark(#5b6662, #9ca8a3);
+  --line: light-dark(#d9ddd8, #353c40);
+  --accent: light-dark(#0b6b5d, #5cc9b4);
+  --on-accent: light-dark(#ffffff, #0c1f1b);
+  --accent-soft: light-dark(#ddefeb, #1f3b36);
+  --good: light-dark(#1f7a3d, #74cf8f);
+  --bad: light-dark(#b3372b, #f0897d);
+  --bar-height: 52px;
+  font: 16px/1.6 system-ui, sans-serif;
+  scroll-padding-top: calc(var(--bar-height) + 16px);
+  overflow-anchor: none;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  display: grid;
+  grid-template: var(--bar-height) auto / minmax(0, 1fr) 360px;
+}
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#ui-bar {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+#ui-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ui-bar button { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; font-size: 14px; white-space: nowrap; }
+#ui-bar [hidden] { display: none; }
+#ui-viewing { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 14px; }
+#ui-viewing span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ui-viewing #ui-go-back { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#ui-right { display: flex; align-items: center; gap: 16px; }
+.ui-menu {
+  position: fixed;
+  inset: calc(var(--bar-height) + 6px) 24px auto auto;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 70vh;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
+}
+.ui-menu button { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; line-height: 1.4; }
+.ui-menu button:hover, .ui-menu [aria-current] { background: var(--raised); }
+.ui-menu time { color: var(--muted); }
+.ui-menu p { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; color: var(--bad); }
+#ui-open-checkpoints[data-failed] { color: var(--bad); }
+.ui-menu span:empty { display: none; }
+#ui-pending strong { grid-column: 1 / -1; }
+#ui-pending span { color: var(--muted); }
+.ui-menu span { grid-column: 1 / -1; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+[data-viewing] #ui-plan { outline: 3px solid var(--accent); outline-offset: -3px; }
+#ui-status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+#ui-status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+#ui-status[data-state="listening"]::before { background: var(--good); }
+#ui-status[data-state="working"]::before { background: var(--accent); }
+#ui-status:is([data-state="offline"], [data-state="waiting"])::before { background: var(--bad); }
+
+/* Paint containment keeps plan content from covering the bar or the panel. */
+#ui-plan {
+  contain: paint;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px 32px 96px;
+}
+#ui-plan h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; text-wrap: balance; }
+#ui-plan h2 { font-size: 21px; line-height: 1.3; margin: 0 0 10px; }
+#ui-plan h3 { font-size: 17px; margin: 20px 0 6px; }
+#ui-plan p, #ui-plan ul, #ui-plan ol { margin: 0 0 12px; max-width: 70ch; }
+#ui-plan section, #ui-plan fieldset {
+  position: relative;
+  margin: 0 0 20px;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+#ui-plan section section, #ui-plan section fieldset { margin: 16px 0 0; background: var(--page); }
+#ui-plan table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 15px; margin: 0 0 12px; }
+#ui-plan th, #ui-plan td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+#ui-plan th { font-weight: 600; color: var(--muted); }
+#ui-plan code, #ui-plan pre { font: 14px/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
+#ui-plan code { background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+#ui-plan pre { background: var(--raised); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 0 0 12px; }
+#ui-plan pre code { background: none; padding: 0; }
+#ui-plan ins, #ui-plan del { text-decoration: none; }
+#ui-plan pre ins, #ui-plan pre del { display: block; }
+#ui-plan ins { color: var(--good); }
+#ui-plan del { color: var(--bad); }
+#ui-plan a { color: var(--accent); }
+#ui-plan figure { margin: 0 0 12px; }
+#ui-plan figcaption { font-size: 14px; color: var(--muted); }
+#ui-plan svg { display: block; max-width: 100%; height: auto; }
+#ui-plan .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 0 0 12px; }
+#ui-plan .columns > * { margin: 0; }
+#ui-plan .callout { padding: 12px 16px; background: var(--accent-soft); border-radius: 8px; }
+#ui-plan .tag, .ui-pick { font-size: 13px; padding: 2px 8px; border-radius: 99px; background: var(--raised); color: var(--muted); white-space: nowrap; }
+.ui-pick { background: var(--accent-soft); color: var(--accent); }
+
+#ui-plan legend { float: left; width: 100%; padding: 0 96px 0 0; margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+#ui-plan legend + * { clear: both; }
+#ui-plan fieldset[data-decision] { border-color: var(--accent); }
+#ui-plan fieldset[data-decision] label { display: block; position: relative; padding: 10px 12px 10px 40px; border-radius: 8px; cursor: pointer; }
+#ui-plan fieldset[data-decision] label:hover { background: var(--raised); }
+#ui-plan fieldset[data-decision] label:has(:checked) { background: var(--accent-soft); }
+#ui-plan input { accent-color: var(--accent); }
+#ui-plan fieldset[data-decision] input { position: absolute; left: 12px; top: 16px; margin: 0; }
+#ui-plan .ui-pick { margin-left: 10px; }
+.ui-answer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
+.ui-answer span { overflow-wrap: anywhere; }
+.ui-answer button { padding: 3px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--muted); font-size: 14px; }
+.ui-next-open { display: block; margin: 12px 0 0 auto; padding: 6px 16px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.ui-next-open[hidden] { display: none; }
+#ui-plan fieldset[data-decision] { scroll-margin-bottom: 96px; }
+#ui-plan [id] { scroll-margin-top: calc(var(--bar-height) + 16px); }
+#ui-plan fieldset[data-decision]:not([data-folded]) > .ui-answer, #ui-plan [data-folded] > :is(label, .ui-own-answer) { display: none; }
+.ui-own-answer { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+
+.ui-comment {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 3px 12px;
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted);
+  user-select: none;
+}
+.ui-comment:hover { color: var(--accent); border-color: var(--accent); }
+#ui-plan section > h2:first-of-type { padding-right: 96px; }
+.ui-demo { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ui-demo figcaption { padding: 6px 12px; background: var(--raised); }
+.ui-demo iframe { display: block; width: 100%; border: 0; background: #ffffff; color-scheme: light; }
+.ui-demo[data-outdated]::before { content: "Out of date, being redrawn. " attr(data-outdated); display: block; padding: 6px 12px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+.ui-demo[data-outdated] iframe { opacity: 0.5; }
+/* A question inside its section reads as one card, without a second frame. */
+#ui-plan section > fieldset[data-decision] { position: static; margin: 0 0 16px; padding: 0; border: 0; background: none; }
+#ui-plan section > fieldset[data-decision] legend { font-size: 21px; line-height: 1.3; }
+#ui-plan details { margin: 0 0 12px; }
+#ui-plan summary { color: var(--accent); cursor: pointer; }
+#ui-plan summary + * { margin-top: 12px; }
+.ui-changed, .ui-target { animation: changed 2.5s ease-out; }
+.ui-target { border-radius: 8px; }
+@keyframes changed { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ui-changed, .ui-target, #ui-working::before { animation: none; } }
+
+#ui-main { display: flex; flex-direction: column; min-width: 0; }
+#ui-plan { flex: 1; }
+.ui-away { display: none !important; }
+#ui-steps { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; max-width: 900px; margin: 0 auto; padding: 20px 32px 0; }
+#ui-steps button { position: relative; max-width: 180px; padding: 3px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--muted); font-size: 14px; }
+#ui-steps [data-state="answered"] { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+#ui-steps [data-state="later"] { border-style: dashed; }
+#ui-steps [data-changed] { box-shadow: 0 0 0 2px var(--accent); }
+#ui-steps [data-outdated]::after { content: " ↻"; }
+#ui-steps [aria-current] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+#ui-move { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); }
+#ui-move > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 900px; margin: 0 auto; padding: 12px 32px; font-size: 14px; color: var(--muted); }
+#ui-move button { min-width: 96px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--ink); font-size: 16px; font-weight: 600; }
+#ui-move button.ui-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+#ui-move button:disabled { visibility: hidden; }
+#ui-move #ui-open { padding: 4px 12px; border-color: var(--accent); border-radius: 99px; color: var(--accent); font-size: 14px; }
+#ui-move #ui-open[hidden] { display: none; }
+#ui-steps[hidden], #ui-move[hidden] { display: none; }
+#ui-steps:not([hidden]) + #ui-plan { padding-top: 20px; }
+
+#ui-panel {
+  position: sticky;
+  top: var(--bar-height);
+  height: calc(100vh - var(--bar-height));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+#ui-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; list-style: none; margin: 0; padding: 16px; }
+#ui-messages:empty::before { content: "Comment on a section, select any text, or write below. The agent gets it on its own."; color: var(--muted); font-size: 15px; }
+#ui-messages[data-older]::before { content: "Loading earlier messages"; display: block; margin: 0 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
+#ui-messages > li { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--raised); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+#ui-messages > li[data-from="agent"] { background: var(--accent-soft); }
+#ui-messages > li[data-from="note"], #ui-messages > li[data-from="steps"] { padding: 0 12px; background: none; font-size: 13px; color: var(--muted); }
+#ui-messages summary { cursor: pointer; }
+#ui-messages details ol { margin: 4px 0 0; padding-left: 20px; }
+#ui-messages p { margin: 0; white-space: pre-wrap; }
+#ui-messages code { font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface); padding: 1px 5px; border-radius: 4px; }
+#ui-messages .ui-markdown > * + * { margin-top: 8px; }
+.ui-markdown h3 { font-size: 15px; margin: 0; }
+.ui-markdown :is(ul, ol) { margin: 0; padding-left: 20px; }
+.ui-markdown li + li { margin-top: 4px; }
+.ui-markdown pre { margin: 0; padding: 8px 10px; overflow-x: auto; background: var(--surface); border-radius: 6px; }
+#ui-messages pre code { padding: 0; white-space: pre; overflow-wrap: normal; }
+.ui-markdown blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); }
+.ui-markdown table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+.ui-markdown :is(th, td) { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ui-markdown hr { border: 0; border-top: 1px solid var(--line); }
+.ui-markdown a { color: var(--accent); }
+#ui-working { display: flex; gap: 8px; align-items: baseline; white-space: pre-line; margin: 0; padding: 10px 16px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+#ui-working[hidden] { display: none; }
+#ui-working::before { content: "✳"; flex: none; color: var(--accent); font-weight: 600; animation: working 1.2s ease-in-out infinite alternate; }
+#ui-working[data-state="waiting"] { color: var(--ink); font-weight: 600; }
+#ui-working[data-state="waiting"]::before { color: var(--bad); animation: none; }
+#ui-working span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+@keyframes working { to { opacity: 0.25; } }
+#ui-messages .who { font-size: 13px; font-weight: 600; color: var(--muted); }
+#ui-messages .about { font-size: 14px; color: var(--muted); }
+#ui-messages .about:has(+ p) { margin-bottom: 4px; }
+#ui-composer { padding: 12px 16px; border-top: 1px solid var(--line); }
+#ui-context { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; margin: 0 0 8px; padding: 6px 10px; font-size: 14px; background: var(--accent-soft); border-radius: 6px; }
+#ui-context[hidden] { display: none; }
+#ui-context span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#ui-context button { border: 0; background: none; padding: 0 4px; }
+#ui-draft, .ui-own-answer textarea { display: block; width: 100%; resize: vertical; min-height: 72px; padding: 8px 10px; background: var(--page); border: 1px solid var(--line); border-radius: 8px; }
+.ui-own-answer textarea { min-height: 44px; }
+.ui-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+#ui-notice, #ui-approve-note { font-size: 13px; line-height: 1.4; color: var(--muted); margin: 0; }
+#ui-notice[data-failed] { color: var(--bad); }
+.ui-primary, #ui-approve, #ui-select { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#ui-finish { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+#ui-approve { width: 100%; background: none; color: var(--accent); }
+#ui-approve:disabled { cursor: default; border-color: var(--line); color: var(--good); }
+[data-viewing] #ui-approve { color: var(--muted); opacity: 0.5; }
+#ui-approve-note:not(:empty) { margin-top: 8px; }
+#ui-select { position: fixed; z-index: 3; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
+#ui-select[hidden] { display: none; }
+.ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 900px) {
+  body { grid-template: var(--bar-height) auto auto / minmax(0, 1fr); }
+  #ui-bar { padding: 0 16px; }
+  #ui-name, [data-viewing] #ui-right { display: none; }
+  #ui-right { min-width: 0; }
+  #ui-status { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  #ui-status::before { display: inline-block; margin-right: 8px; }
+  .ui-menu { right: 16px; }
+  #ui-plan { padding: 20px 16px 32px; }
+  #ui-steps { padding: 16px 16px 0; }
+  #ui-move { position: static; }
+  #ui-move > div { padding: 12px 16px; }
+  #ui-plan section, #ui-plan fieldset { padding: 16px; }
+  #ui-plan fieldset[data-decision] { scroll-margin-bottom: 220px; }
+  #ui-panel { top: auto; bottom: 0; z-index: 1; height: auto; max-height: 55vh; border-left: 0; border-top: 1px solid var(--line); }
+  #ui-messages { padding: 12px 16px 0; }
+  #ui-messages:empty { display: none; }
+  #ui-draft { min-height: 44px; height: 44px; }
+  #ui-finish { padding: 0 16px 12px; border-top: 0; }
+}
+</style>
+</head>
+<body>
+<header id="ui-bar">
+  <span id="ui-name">Plan</span>
+  <div id="ui-viewing" role="status" hidden>
+    <span></span>
+    <button id="ui-go-back" type="button">Go back here</button>
+    <button id="ui-show-latest" type="button">Show latest</button>
+  </div>
+  <div id="ui-right">
+    <button id="ui-open-pending" type="button" popovertarget="ui-pending">Open questions</button>
+    <button id="ui-open-checkpoints" type="button" popovertarget="ui-checkpoints">Checkpoints</button>
+    <span id="ui-status" role="status" data-state="offline">Connecting</span>
+  </div>
+</header>
+<div id="ui-pending" class="ui-menu" popover aria-label="Open questions"></div>
+<div id="ui-checkpoints" class="ui-menu" popover aria-label="Checkpoints, newest first"></div>
+<main id="ui-main">
+  <nav id="ui-steps" aria-label="Steps of the plan" hidden></nav>
+  <div id="ui-plan"></div>
+  <div id="ui-move" hidden>
+    <div>
+      <button id="ui-back" type="button">Back</button>
+      <p><span></span> <button id="ui-open" type="button"></button></p>
+      <button id="ui-next" type="button">Next</button>
+    </div>
+  </div>
+</main>
+<aside id="ui-panel" aria-label="Comments and messages">
+  <ol id="ui-messages" aria-live="polite"></ol>
+  <p id="ui-working" hidden><span></span></p>
+  <form id="ui-composer">
+    <div id="ui-context" hidden>
+      <span></span>
+      <button type="button" aria-label="Stop commenting on this part">✕</button>
+    </div>
+    <label class="ui-hidden" for="ui-draft">Message to the agent</label>
+    <textarea id="ui-draft" rows="2" placeholder="Message the agent"></textarea>
+    <div class="ui-row">
+      <p id="ui-notice" role="status"></p>
+      <button class="ui-primary">Send</button>
+    </div>
+  </form>
+  <div id="ui-finish">
+    <button id="ui-approve" type="button">Plan looks good</button>
+    <p id="ui-approve-note"></p>
+  </div>
+</aside>
+<button id="ui-select" type="button" hidden>Comment</button>
+
+<script type="module" nonce="{{nonce}}">
+const element = (id) => document.getElementById(`ui-${id}`);
+const bar = element("bar");
+const name = element("name");
+const status = element("status");
+const plan = element("plan");
+const messageList = element("messages");
+const composer = element("composer");
+const context = element("context");
+const draft = element("draft");
+const notice = element("notice");
+const approve = element("approve");
+const approveNote = element("approve-note");
+const working = element("working");
+const selectButton = element("select");
+const checkpointList = element("checkpoints");
+const openCheckpoints = element("open-checkpoints");
+const viewing = element("viewing");
+const stepBar = element("steps");
+const moveBar = element("move");
+const openButton = element("open");
+const pendingList = element("pending");
+const openPending = element("open-pending");
+const back = element("back");
+const next = element("next");
+
+const planKey = new URLSearchParams(location.search).get("key");
+const REMOVED_TAGS = "script, style, meta, base, link, object, embed, template, noscript, frame, frameset";
+const QUESTION = "fieldset[data-decision]";
+const COMMENTABLE = `section, ${QUESTION}`;
+const SEND_HINT = "Enter to send, Shift+Enter for a new line";
+const STATUS_TEXT = {
+  listening: "Agent is listening",
+  busy: "Agent is busy, your notes will wait",
+  working: "Agent is working",
+  waiting: "Agent needs you in the terminal",
+  idle: "Agent is idle, your notes will wait",
+  ended: "The agent's session has ended",
+  offline: "Page closed. Ask the agent to open the plan again",
+};
+
+// What each block was made from, so an update only replaces blocks that changed.
+const sources = new WeakMap();
+let current = null;
+let commentTarget = null;
+let followsNewest = true;
+let lastScrollTop = 0;
+let isLoadingOlder = false;
+// While an old checkpoint is on the screen, the latest plan waits here with everything typed into it.
+let viewed = null;
+// The section or question that names the step on the screen, so an update does not move the user.
+let shownStep = null;
+// Answered questions the user opened again to change them, or answered just now.
+const unfolded = new Set();
+// The question whose answer was sent last offers the way to the next open one.
+let answeredLast = null;
+let placeHold = null;
+
+function create(tag, className, text = "") {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+// An update can arrive every second, and new buttons would drop the keyboard focus.
+function replaceIfChanged(parent, items) {
+  if (parent.innerHTML !== items.map((item) => item.outerHTML).join("")) parent.replaceChildren(...items);
+}
+
+function replaceBlocks(parent, blocks) {
+  const kept = new Set(blocks);
+  for (const old of [...parent.children]) if (!kept.has(old)) old.remove();
+  blocks.forEach((block, position) => {
+    const occupant = parent.children[position] ?? null;
+    if (occupant !== block) parent.insertBefore(block, occupant);
+  });
+}
+
+function agentState({ session, agent }) {
+  if (!session) return agent;
+  if (session.status === "busy") return "working";
+  if (["waiting", "ended"].includes(session.status)) return session.status;
+  return agent === "listening" ? "listening" : "idle";
+}
+
+function showStatus(state) {
+  if (status.dataset.state !== state) status.textContent = STATUS_TEXT[state];
+  status.dataset.state = state;
+  showWorkingLine();
+}
+
+function elapsed(since) {
+  const seconds = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+const shortCount = (count) => (count < 1000 ? `${count}` : `${(count / 1000).toFixed(1)}k`);
+
+function showWorkingLine() {
+  const { state } = status.dataset;
+  working.hidden = !["working", "waiting"].includes(state);
+  if (working.hidden) return;
+  const { since, tokens, step, waitingFor } = current.session;
+  const details = [since && elapsed(since), tokens && `↓ ${shortCount(tokens)} tokens`].filter(Boolean);
+  const line =
+    state === "working"
+      ? `Working… ${details.length > 0 ? `(${details.join(" · ")})` : ""}`
+      : `Waiting for you in the terminal${waitingFor ? `: ${waitingFor}` : ""}`;
+  working.dataset.state = state;
+  working.firstElementChild.textContent = [line, step].filter(Boolean).join("\n");
+}
+
+function showNotice(text, failed = false) {
+  notice.textContent = text;
+  notice.toggleAttribute("data-failed", failed);
+}
+
+async function sendFeedback(feedback) {
+  try {
+    if (status.dataset.state === "offline") throw new Error("this page is closed");
+    const response = await fetch("/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-plan-key": planKey },
+      body: JSON.stringify(feedback),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    showNotice(SEND_HINT);
+    return true;
+  } catch (error) {
+    showNotice(`Not sent, try again: ${error.message}`, true);
+    return false;
+  }
+}
+
+function describe(block) {
+  const heading = block?.querySelector("h1, h2, h3, legend");
+  return {
+    section: block?.id || block?.dataset.decision || "",
+    title: heading?.textContent.trim() ?? "",
+  };
+}
+
+// Words such as "New" can be on a step many times, and only the headings above them tell which one is meant.
+function headingsAbove(node, block) {
+  const levelOf = (heading) => Number(heading.tagName[1]);
+  const headings = [...(block?.querySelectorAll("h1, h2, h3, h4, h5, h6") ?? [])];
+  const own = headings.find((heading) => heading.contains(node));
+  let level = own ? levelOf(own) : Infinity;
+  const above = [];
+  for (const heading of headings.reverse()) {
+    const isBefore = heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const isInOtherPart = heading.closest("details")?.contains(node) === false;
+    if (!isBefore || isInOtherPart || levelOf(heading) >= level) continue;
+    level = levelOf(heading);
+    above.unshift(heading.textContent.trim());
+  }
+  const { title } = describe(block);
+  return above.filter((text) => text && text !== title).join(", ");
+}
+
+function commentPlace({ title, section, heading, quote }, plain) {
+  const place = [title || section || plain, heading].filter(Boolean).join(", ");
+  return quote ? `${place}: “${quote}”` : place;
+}
+
+function setCommentTarget(target) {
+  commentTarget = target;
+  context.hidden = !target;
+  if (!target) return;
+  context.firstElementChild.textContent = commentPlace(target, "this plan");
+  draft.focus();
+}
+
+function demoBox(frame) {
+  const box = create("figure", "ui-demo");
+  box.dataset.demo = frame.dataset.demo;
+  box.dataset.height = Number.parseInt(frame.getAttribute("height"), 10) || 360;
+  if (frame.dataset.outdated !== undefined) box.dataset.outdated = frame.dataset.outdated;
+  box.append(create("figcaption", "", frame.title || "Demo"));
+  return box;
+}
+
+function parsePlan(html) {
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  body.querySelectorAll(REMOVED_TAGS).forEach((node) => node.remove());
+  for (const frame of body.querySelectorAll("iframe")) {
+    if (frame.dataset.demo) frame.replaceWith(demoBox(frame));
+    else frame.remove();
+  }
+  for (const node of [...body.childNodes]) {
+    if (node.nodeType === Node.TEXT_NODE && node.data.trim()) {
+      node.replaceWith(create("p", "", node.data));
+    }
+  }
+  for (const question of body.querySelectorAll(`section + ${QUESTION}`)) joinSection(question);
+  return [...body.children];
+}
+
+// A question written after its section moves into it, right below the heading, so the options come first.
+function joinSection(question) {
+  const section = question.previousElementSibling;
+  if (section.querySelector(QUESTION)) return;
+  const heading = section.querySelector(":scope > h2");
+  if (heading) heading.after(question);
+  else section.prepend(question);
+}
+
+function sendOnEnter(box) {
+  box.addEventListener("keydown", (event) => {
+    // Vietnamese and other input methods use Enter to finish a word.
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    box.form.requestSubmit();
+  });
+}
+
+function ownAnswerForm(question, sendAnswer) {
+  const form = create("form", "ui-own-answer");
+  const box = document.createElement("textarea");
+  Object.assign(box, { rows: 1, placeholder: "Your own answer, or a note on your pick" });
+  box.setAttribute("aria-label", `Your own words on: ${question}`);
+  form.append(box, create("button", "ui-primary", "Send"));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    sendAnswer();
+  });
+  sendOnEnter(box);
+  return form;
+}
+
+const ownAnswerBoxes = () => [...plan.querySelectorAll(".ui-own-answer textarea")];
+const decisionOf = (box) => box.closest("fieldset").dataset.decision;
+const isUnsent = (box) => box.value.trim() !== (box.dataset.saved ?? "");
+
+function setUpDecision(fieldset) {
+  const { decision } = fieldset.dataset;
+  const question = fieldset.querySelector("legend")?.textContent.trim() ?? decision;
+  const labels = new Map();
+  const sendAnswer = async () => {
+    const picked = fieldset.querySelector("input[type=radio]:checked");
+    const text = form.querySelector("textarea").value.trim();
+    if (!picked && !text) return;
+    const sent = await sendFeedback({
+      type: "answer",
+      decision,
+      question,
+      ...(picked && { value: picked.value, label: labels.get(picked) }),
+      ...(text && { text }),
+    });
+    if (sent) answeredLast = decision;
+    showSteps();
+    showAnswers();
+  };
+  const form = ownAnswerForm(question, sendAnswer);
+  for (const radio of fieldset.querySelectorAll("input[type=radio]")) {
+    const label = radio.closest("label");
+    labels.set(radio, label?.textContent.trim() ?? radio.value);
+    radio.name = `decision-${decision}`;
+    if (radio.hasAttribute("data-recommended")) label?.append(create("span", "ui-pick", "Agent's pick"));
+    radio.addEventListener("change", () => {
+      unfolded.add(decision);
+      sendAnswer();
+    });
+  }
+  const answer = create("div", "ui-answer");
+  const change = create("button", "", "Change");
+  change.type = "button";
+  change.addEventListener("click", () => {
+    unfolded.add(decision);
+    showAnswers();
+  });
+  answer.append(create("span", ""), change);
+  const nextOpen = create("button", "ui-next-open");
+  nextOpen.type = "button";
+  nextOpen.addEventListener("click", () => goToOpen(questionsInPlan().indexOf(fieldset)));
+  fieldset.append(answer, form, nextOpen);
+}
+
+function setUp(block) {
+  const find = (selector) => [
+    ...(block.matches(selector) ? [block] : []),
+    ...block.querySelectorAll(selector),
+  ];
+  find(QUESTION).forEach(setUpDecision);
+  for (const part of find(COMMENTABLE)) {
+    if (part.matches(`section:has(> ${QUESTION})`)) continue;
+    const button = create("button", "ui-comment", "Comment");
+    button.type = "button";
+    button.addEventListener("click", () => setCommentTarget(describe(part)));
+    part.append(button);
+  }
+}
+
+function firstVisibleBlock() {
+  const edge = bar.getBoundingClientRect().bottom;
+  const block = [...plan.children].find((child) => child.getBoundingClientRect().bottom > edge);
+  return block && { block, id: block.id, top: block.getBoundingClientRect().top };
+}
+
+function keepInPlace(anchor) {
+  if (!anchor) return;
+  const { block, id, top } = anchor;
+  const match = block.isConnected ? block : id && plan.querySelector(`#${CSS.escape(id)}`);
+  if (match) window.scrollBy({ top: match.getBoundingClientRect().top - top, behavior: "instant" });
+}
+
+// An update can replace the question the user is writing an answer to.
+function keepUnsentAnswers(replace) {
+  const unsent = new Map(ownAnswerBoxes().filter(isUnsent).map((box) => [decisionOf(box), box.value]));
+  const active = ownAnswerBoxes().find((box) => box === document.activeElement);
+  const activeDecision = active && decisionOf(active);
+  replace();
+  for (const box of ownAnswerBoxes()) {
+    const decision = decisionOf(box);
+    if (unsent.has(decision) && !isUnsent(box)) box.value = unsent.get(decision);
+    if (activeDecision === decision && !active.isConnected) box.focus({ preventScroll: true });
+  }
+}
+
+const summaryKey = (summary) => `${summary.closest("section")?.id}: ${summary.textContent}`;
+
+function showPlan(html) {
+  const isUpdate = plan.childElementCount > 0;
+  const opened = new Set([...plan.querySelectorAll("details[open] > summary")].map(summaryKey));
+  const anchor = firstVisibleBlock();
+  const previous = [...plan.children];
+  const blocks = parsePlan(html).map((block) => {
+    const source = block.outerHTML;
+    const same = previous.findIndex((old) => sources.get(old) === source);
+    if (same >= 0) return previous.splice(same, 1)[0];
+    setUp(block);
+    for (const summary of block.querySelectorAll("summary")) {
+      if (opened.has(summaryKey(summary))) summary.parentElement.open = true;
+    }
+    block.classList.toggle("ui-changed", isUpdate);
+    sources.set(block, source);
+    return block;
+  });
+  keepUnsentAnswers(() => replaceBlocks(plan, blocks));
+  showSteps();
+  keepInPlace(anchor);
+  document.title = plan.querySelector("h1")?.textContent.trim() || current.name;
+}
+
+// The agent writes an answer that was given in the chat into the plan, as `data-answer`.
+// It holds until the user answers on the page after that change of the plan.
+function answerTo(question) {
+  const { decision, answer: noted } = question.dataset;
+  const { answers } = viewed ?? current;
+  const sent = current.messages.findLast(
+    (message) => message.decision === decision && answers.includes(message.id),
+  );
+  const { checkpoints } = current;
+  const shown = checkpoints.find(({ id }) => id === viewed?.id) ?? checkpoints.at(-1);
+  const isSame = [sent?.value, sent?.text].includes(noted);
+  if (!noted || isSame || sent?.at > (shown?.at ?? "")) return sent;
+  const isOption = question.querySelector(`input[type=radio][value="${CSS.escape(noted)}"]`);
+  return isOption ? { value: noted } : { text: noted };
+}
+
+const isOpen = (question) => !answerTo(question);
+// The user cannot reach a question that the agent has hidden.
+const questionsInPlan = () => [...plan.querySelectorAll(QUESTION)].filter((question) => !question.closest("[hidden]"));
+const numberOf = (title) => title?.match(/^\d+[a-z]?\b/)?.[0];
+
+function openAfter(position) {
+  const questions = questionsInPlan();
+  return [...questions.slice(position + 1), ...questions.slice(0, position + 1)].find(isOpen);
+}
+
+const goToOpen = (position) => goToPart(openAfter(position));
+
+function goToPart(part) {
+  if (!part) return;
+  goToStep((steps) => steps.find(({ blocks }) => blocks.some((block) => block.contains(part))));
+  for (let outer = part.closest("details"); outer; outer = outer.parentElement.closest("details")) outer.open = true;
+  showPart(part);
+  holdPlace(part);
+}
+
+// A picture has no height until it is loaded, and then pushes everything below it down.
+function holdPlace(part) {
+  placeHold?.abort();
+  placeHold = new AbortController();
+  const { signal } = placeHold;
+  for (const sign of ["wheel", "touchmove", "pointerdown", "keydown"]) {
+    window.addEventListener(sign, () => placeHold.abort(), { signal, passive: true });
+  }
+  for (const picture of plan.querySelectorAll("img")) {
+    if (!picture.complete) picture.addEventListener("load", () => showPart(part), { signal, once: true });
+  }
+}
+
+function showPart(part) {
+  window.scrollTo({ top: 0, behavior: "instant" });
+  const covered = [moveBar, composer].map((area) => area.getBoundingClientRect()).filter(({ left }) => left <= 1);
+  const edge = Math.min(innerHeight, ...covered.map(({ top }) => top));
+  const { top, bottom } = part.getBoundingClientRect();
+  // The pictures that a question further down is about stand above it.
+  if (part.matches(QUESTION) ? bottom > edge : top > edge / 2) {
+    part.scrollIntoView({ block: part.matches(QUESTION) ? "end" : "start", behavior: "instant" });
+  }
+}
+
+// An address that ends in `#q3a` leads to the question or the part with this name.
+function goToTarget(hash) {
+  if (viewed) showLatest();
+  const target = CSS.escape(decodeURIComponent(hash.slice(1)));
+  const part = target && plan.querySelector(`[data-decision="${target}"], #${target}`);
+  if (!part) return showNotice("The part this link leads to is no longer in the plan.", true);
+  goToPart(part);
+  for (const earlier of plan.querySelectorAll(".ui-target")) earlier.classList.remove("ui-target");
+  // Reading the size starts the animation again for a part that was the target before.
+  part.getBoundingClientRect();
+  part.classList.add("ui-target");
+}
+
+function followAddress() {
+  if (!location.hash) return;
+  const { hash, pathname, search } = location;
+  // Without this, loading the page again later would lead to the same part again.
+  history.replaceState(null, "", pathname + search);
+  goToTarget(hash);
+}
+
+// Each step is one section or question, together with what belongs to it.
+function planSteps() {
+  const blockSteps = [[]];
+  for (const block of plan.children) {
+    const has = (selector) =>
+      blockSteps.at(-1).some((other) => other.matches(selector) || other.querySelector(selector));
+    const startsStep = block.matches("section") ? has(COMMENTABLE) : block.matches(QUESTION) && has(QUESTION);
+    if (startsStep) blockSteps.push([]);
+    blockSteps.at(-1).push(block);
+  }
+  return blockSteps.map((blocks, position) => {
+    const find = (selector) =>
+      blocks.map((block) => (block.matches(selector) ? block : block.querySelector(selector))).find(Boolean);
+    const question = find(QUESTION);
+    const inStep = questionsInPlan().filter((other) => blocks.some((block) => block.contains(other)));
+    const open = inStep.filter(isOpen).length;
+    const title = (question?.querySelector("legend") ?? find("h2") ?? find("h1"))?.textContent.trim() || `Step ${position + 1}`;
+    const number = numberOf(title);
+    return {
+      blocks,
+      title,
+      key: find("section[id]")?.id ?? question?.dataset.decision ?? title,
+      label: `${number ?? title}${inStep.length > 1 && open > 0 ? ` (${open} open)` : ""}`,
+      state: question ? (open > 0 ? "open" : "answered") : number && "later",
+    };
+  });
+}
+
+function firstStep(steps) {
+  if (!steps.some(({ state }) => state === "answered")) return steps[0];
+  const find = (wanted) => steps.find(({ state }) => state === wanted);
+  return find("open") ?? find("later") ?? steps.at(-1);
+}
+
+// A plan without questions is something to read, so it stays on one page.
+function showSteps() {
+  const steps = planSteps();
+  const questions = steps.filter(({ state }) => state);
+  const isInterview = steps.length > 1 && questions.length > 0;
+  const shown = steps.find(({ key }) => key === shownStep) ?? firstStep(steps);
+  shownStep = shown.key;
+  stepBar.hidden = moveBar.hidden = !isInterview;
+  for (const step of steps) {
+    for (const block of step.blocks) block.classList.toggle("ui-away", isInterview && step !== shown);
+  }
+  const items = steps.map((step) => {
+    const item = create("button", "", step.state === "answered" ? `${step.label} ✓` : step.label);
+    item.type = "button";
+    item.title = step.title;
+    if (step.state) item.dataset.state = step.state;
+    if (step.blocks.some((block) => block.querySelector("[data-outdated]"))) item.dataset.outdated = "";
+    if (step === shown) item.setAttribute("aria-current", "step");
+    else if (step.blocks.some((block) => block.matches(".ui-changed"))) item.dataset.changed = "";
+    return item;
+  });
+  replaceIfChanged(stepBar, items);
+  const inPlan = questionsInPlan();
+  const open = inPlan.filter(isOpen).length;
+  const total = inPlan.length + questions.filter(({ state }) => state === "later").length;
+  moveBar.querySelector("span").textContent = `${inPlan.length - open} of ${total} answered`;
+  showPending(steps);
+  openButton.hidden = open === 0;
+  openButton.textContent = `${open} open →`;
+  openButton.title = "Go to the next open question";
+  back.disabled = shown === steps[0];
+  next.disabled = shown === steps.at(-1);
+  next.classList.toggle("ui-primary", shown.state !== "open");
+}
+
+// A question can stand deep inside a step, so the list also names the step.
+function showPending(steps) {
+  const questions = questionsInPlan().filter(isOpen);
+  openPending.hidden = questions.length === 0;
+  openPending.textContent = `Open questions (${questions.length})`;
+  const items = questions.map((question) => {
+    const item = create("button", "");
+    item.type = "button";
+    item.dataset.decision = question.dataset.decision;
+    const title = question.querySelector("legend")?.textContent.trim() ?? question.dataset.decision;
+    const step = steps.find(({ blocks }) => blocks.some((block) => block.contains(question)));
+    item.append(create("strong", "", title), create("span", "", step.title === title ? "" : `In ${step.title}`));
+    return item;
+  });
+  replaceIfChanged(pendingList, items);
+}
+
+function goToStep(pick) {
+  const steps = planSteps();
+  const from = steps.findIndex(({ key }) => key === shownStep);
+  const step = pick(steps, from);
+  if (!step || step === steps[from]) return;
+  for (const block of steps[from].blocks) block.classList.remove("ui-changed");
+  shownStep = step.key;
+  unfolded.clear();
+  showSteps();
+  showDemos();
+  showAnswers();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function markChangedDemos(previous) {
+  for (const box of plan.querySelectorAll(".ui-demo")) {
+    if (previous[box.dataset.demo] !== current.demos[box.dataset.demo]) box.closest("#ui-plan > *").classList.add("ui-changed");
+  }
+}
+
+// A demo that loads while it is hidden measures a width of zero.
+function showDemos() {
+  const { demos, demoPath } = viewed ?? current;
+  for (const box of plan.querySelectorAll(".ui-demo")) {
+    if (box.closest(".ui-away, details:not([open])")) continue;
+    const { demo, height, version } = box.dataset;
+    const latest = demos[demo];
+    if (version === (latest ?? "missing")) continue;
+    box.dataset.version = latest ?? "missing";
+    box.querySelector("iframe, p")?.remove();
+    if (!latest) {
+      box.append(create("p", "", `Waiting for ${demo}`));
+      continue;
+    }
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-forms");
+    frame.title = box.querySelector("figcaption").textContent;
+    frame.height = height;
+    frame.src = `${demoPath}${demo}?v=${latest}`;
+    box.append(frame);
+  }
+}
+
+function showAnswers() {
+  for (const question of plan.querySelectorAll(QUESTION)) {
+    const answer = answerTo(question);
+    for (const radio of question.querySelectorAll("input[type=radio]")) radio.checked = answer?.value === radio.value;
+    const box = question.querySelector(".ui-own-answer textarea");
+    if (!box) continue;
+    const saved = answer?.text ?? "";
+    if (!isUnsent(box)) box.value = saved;
+    box.dataset.saved = saved;
+    const option = question.querySelector("input:checked")?.closest("label");
+    const picked = (option?.querySelector("strong") ?? option)?.textContent.trim();
+    question.querySelector(".ui-answer span").textContent =
+      `Your answer: ${[picked, saved && `“${saved}”`].filter(Boolean).join(" ")}`;
+    const nextOpen = question.querySelector(".ui-next-open");
+    const next = openAfter(questionsInPlan().indexOf(question));
+    nextOpen.hidden = !answer || !next || question.dataset.decision !== answeredLast;
+    const nextTitle = next?.querySelector("legend")?.textContent.trim();
+    nextOpen.textContent = `Next open question: ${numberOf(nextTitle) ?? nextTitle} →`;
+    question.toggleAttribute("data-folded", Boolean(answer) && !isUnsent(box) && !unfolded.has(question.dataset.decision));
+  }
+}
+
+function showCheckpoints() {
+  const { checkpoints, isSavingCheckpoints } = current;
+  openCheckpoints.textContent = `Checkpoints (${checkpoints.length})${isSavingCheckpoints ? "" : ": not saving"}`;
+  openCheckpoints.toggleAttribute("data-failed", !isSavingCheckpoints);
+  const items = checkpoints.toReversed().map(({ id, at, text }, position) => {
+    const item = create("button", "");
+    item.type = "button";
+    item.dataset.id = id;
+    if (id === (viewed?.id ?? checkpoints.at(-1).id)) item.setAttribute("aria-current", "true");
+    const when = new Date(at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+    item.append(
+      create("strong", "", position === 0 ? `${id} (latest)` : `${id}`),
+      create("time", "", when),
+      create("span", "", text.replace(/^\[Plan page\] /, "") || "First draft"),
+    );
+    return item;
+  });
+  if (!isSavingCheckpoints) {
+    items.unshift(create("p", "", "The latest changes are not saved as a checkpoint, so you cannot go back right now. Tell the agent."));
+  }
+  replaceIfChanged(checkpointList, items);
+}
+
+function showViewing() {
+  document.body.toggleAttribute("data-viewing", Boolean(viewed));
+  viewing.hidden = !viewed;
+  name.hidden = Boolean(viewed);
+  if (viewed) viewing.firstElementChild.textContent = `Checkpoint ${viewed.id} of ${current.checkpoints.length}`;
+  showCheckpoints();
+  showApproval();
+}
+
+async function viewCheckpoint(id) {
+  const response = await fetch(`/checkpoint?id=${id}`, { headers: { "x-plan-key": planKey } }).catch(() => null);
+  if (!response?.ok) {
+    showNotice("This checkpoint could not be opened. Is the page still connected?", true);
+    return;
+  }
+  const { html, demos, answers } = await response.json();
+  const { latest, top, step } = viewed ?? { latest: [...plan.children], top: window.scrollY, step: shownStep };
+  viewed = { id, answers, demos, demoPath: `${current.demoPath}${id}/`, latest, top, step };
+  plan.replaceChildren(...parsePlan(html));
+  for (const question of plan.querySelectorAll("fieldset")) question.disabled = true;
+  showSteps();
+  showDemos();
+  showAnswers();
+  setCommentTarget(null);
+  window.scrollTo({ top: 0, behavior: "instant" });
+  showViewing();
+}
+
+function showLatest() {
+  if (!viewed) return;
+  const { latest, top, step } = viewed;
+  viewed = null;
+  shownStep = step;
+  plan.replaceChildren(...latest);
+  showPlan(current.html);
+  window.scrollTo({ top, behavior: "instant" });
+  showDemos();
+  showAnswers();
+  showViewing();
+}
+
+function aboutMessage(message) {
+  if (message.type === "answer") return message.question;
+  return message.type === "comment" ? commentPlace(message, "The plan") : "";
+}
+
+function messageText(text) {
+  const paragraph = document.createElement("p");
+  // Splitting on a captured group puts the code parts at the odd positions.
+  text.split(/`([^`\n]+)`/).forEach((part, position) => {
+    paragraph.append(position % 2 ? create("code", "", part) : part);
+  });
+  return paragraph;
+}
+
+const INLINE = new RegExp(
+  [
+    "(?<ticks>`+)(?<code>.+?)\\k<ticks>(?!`)",
+    "\\*\\*(?<bold>.+?)\\*\\*",
+    "(?<![\\w*])\\*(?<italic>[^*\\s](?:[^*]*[^*\\s])?)\\*(?![\\w*])",
+    "\\[(?<label>[^\\]]+)\\]\\((?<target>[^)\\s]+)\\)",
+    "(?<url>https?://[^\\s<>)\\]]*[^\\s<>)\\].,:;!?])",
+  ].join("|"),
+  "g",
+);
+
+function link(target, content) {
+  if (!/^https?:\/\//i.test(target)) return content;
+  const anchor = document.createElement("a");
+  Object.assign(anchor, { href: target, target: "_blank", rel: "noopener noreferrer" });
+  anchor.append(content);
+  return anchor;
+}
+
+// Every part is added as text, so nothing the agent writes can become markup or a script.
+function inline(parent, text) {
+  let position = 0;
+  for (const match of text.matchAll(INLINE)) {
+    const { code, bold, italic, label, target, url } = match.groups;
+    parent.append(text.slice(position, match.index));
+    if (code) parent.append(create("code", "", code.trim()));
+    if (bold) parent.append(inline(document.createElement("strong"), bold));
+    if (italic) parent.append(inline(document.createElement("em"), italic));
+    if (label) parent.append(link(target, inline(document.createElement("span"), label)));
+    if (url) parent.append(link(url, url));
+    position = match.index + match[0].length;
+  }
+  parent.append(text.slice(position));
+  return parent;
+}
+
+const FENCE = /^\s*(`{3,}|~{3,})/;
+const HEADING = /^#{1,6}\s+(.*)/;
+const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const QUOTE = /^\s*>\s?/;
+const ITEM = /^(\s*)([-*+]|\d+[.)])\s+/;
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const indentOf = (line) => line.search(/\S|$/);
+
+function tableRow(line, cellTag) {
+  const row = document.createElement("tr");
+  const cells = line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/);
+  row.append(...cells.map((cell) => inline(create(cellTag, ""), cell.trim().replaceAll("\\|", "|"))));
+  return row;
+}
+
+function markdown(text) {
+  const blocks = document.createDocumentFragment();
+  const lines = text.split("\n");
+  const takeWhile = (matches) => {
+    const taken = [];
+    while (lines.length > 0 && matches(lines[0])) taken.push(lines.shift());
+    return taken;
+  };
+  const startsTable = () => lines[0].includes("|") && lines[1]?.includes("|") && TABLE_RULE.test(lines[1]);
+  const startsBlock = (line) => [FENCE, HEADING, RULE, QUOTE, ITEM].some((start) => start.test(line));
+
+  function codeBlock() {
+    const fence = lines.shift().match(FENCE)[1];
+    const code = takeWhile((line) => !line.trim().startsWith(fence));
+    lines.shift();
+    const block = document.createElement("pre");
+    block.append(create("code", "", code.join("\n")));
+    return block;
+  }
+
+  function list() {
+    const [, indent, marker] = lines[0].match(ITEM);
+    const isOrdered = /\d/.test(marker);
+    const block = document.createElement(isOrdered ? "ol" : "ul");
+    if (isOrdered) block.start = Number.parseInt(marker, 10);
+    const isItem = (line) =>
+      ITEM.test(line) && indentOf(line) <= indent.length && /\d/.test(line.match(ITEM)[2]) === isOrdered;
+    while (lines.length > 0 && isItem(lines[0])) {
+      const [start] = lines[0].match(ITEM);
+      const first = lines.shift().slice(start.length);
+      const rest = takeWhile((line) => !line.trim() || indentOf(line) > indent.length);
+      const dedented = rest.map((line) => line.slice(Math.min(indentOf(line), start.length)));
+      const item = document.createElement("li");
+      item.append(markdown([first, ...dedented].join("\n")));
+      block.append(item);
+    }
+    return block;
+  }
+
+  function table() {
+    const block = document.createElement("table");
+    block.append(tableRow(lines.shift(), "th"));
+    lines.shift();
+    block.append(...takeWhile((line) => line.includes("|")).map((line) => tableRow(line, "td")));
+    return block;
+  }
+
+  while (lines.length > 0) {
+    const [line] = lines;
+    if (!line.trim()) lines.shift();
+    else if (FENCE.test(line)) blocks.append(codeBlock());
+    else if (HEADING.test(line)) blocks.append(inline(create("h3", ""), lines.shift().match(HEADING)[1]));
+    else if (RULE.test(line)) {
+      lines.shift();
+      blocks.append(document.createElement("hr"));
+    } else if (QUOTE.test(line)) {
+      const quote = document.createElement("blockquote");
+      quote.append(markdown(takeWhile((next) => QUOTE.test(next)).map((next) => next.replace(QUOTE, "")).join("\n")));
+      blocks.append(quote);
+    } else if (ITEM.test(line)) blocks.append(list());
+    else if (startsTable()) blocks.append(table());
+    else {
+      const first = lines.shift();
+      const rest = takeWhile((next) => next.trim() && !startsBlock(next) && !startsTable());
+      blocks.append(inline(create("p", ""), [first, ...rest].join("\n")));
+    }
+  }
+  return blocks;
+}
+
+function stepsItem(steps) {
+  if (steps.length === 1) return create("p", "", steps[0]);
+  const details = document.createElement("details");
+  const list = document.createElement("ol");
+  list.append(...steps.map((step) => create("li", "", step)));
+  details.append(create("summary", "", `${steps.length} steps, last: ${steps.at(-1)}`), list);
+  return details;
+}
+
+const isQueued = ({ from, id }) => from === "user" && id > current.delivered;
+
+function messageItem(message) {
+  const item = document.createElement("li");
+  item.dataset.at = message.at;
+  item.dataset.from = message.steps ? "steps" : message.from;
+  if (message.steps) item.append(stepsItem(message.steps));
+  if (message.from === "note") item.append(create("p", "", message.text));
+  if (message.steps || message.from === "note") return item;
+  const who = message.from === "user" ? "You" : message.isProgress ? "Agent · summary" : "Agent";
+  item.append(create("p", "who", isQueued(message) ? `${who} (waiting for the agent)` : who));
+  const about = aboutMessage(message);
+  if (about) item.append(create("p", "about", about));
+  if (message.from === "agent") {
+    const answer = create("div", "ui-markdown");
+    answer.append(markdown(message.text));
+    item.append(answer);
+  } else {
+    item.append(messageText([message.label, message.text].filter(Boolean).join("\n") || "Plan looks good"));
+  }
+  return item;
+}
+
+function followNewest() {
+  if (followsNewest) messageList.scrollTop = messageList.scrollHeight;
+}
+
+function visibleMessages() {
+  const { chat = [], hasOlder = false, live = [] } = current.session ?? {};
+  // Notes from before the loaded chat wait until the chat around them is loaded.
+  const from = hasOlder ? Date.parse(chat[0]?.at) : -Infinity;
+  // A note typed into the terminal comes back as a message of the chat.
+  const isInChat = ({ at, prompt }) =>
+    prompt &&
+    chat.some((item) => item.text === prompt && item.from === "user" && Date.parse(item.at) >= Date.parse(at) - 1000);
+  const notes = current.messages.filter((note) => !(Date.parse(note.at) < from) && !isInChat(note));
+  const saved = [...notes, ...chat].sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
+  return [...saved, ...live.map((message) => ({ ...message, from: "agent" }))];
+}
+
+function showMessages() {
+  const old = new Map([...messageList.children].map((item) => [sources.get(item), item]));
+  const items = visibleMessages().map((message) => {
+    const source = JSON.stringify([message, isQueued(message)]);
+    if (old.has(source)) return old.get(source);
+    const item = messageItem(message);
+    const wasOpen = messageList.querySelector(`[data-from="steps"][data-at="${message.at}"] details[open]`);
+    if (wasOpen) item.querySelector("details")?.setAttribute("open", "");
+    sources.set(item, source);
+    return item;
+  });
+  const topOf = (item) => item.getBoundingClientRect().top;
+  const edge = topOf(messageList);
+  const inView = items.find((item) => item.isConnected && item.getBoundingClientRect().bottom > edge);
+  const before = inView && topOf(inView);
+  replaceBlocks(messageList, items);
+  messageList.toggleAttribute("data-older", Boolean(current.session?.hasOlder));
+  if (inView) messageList.scrollTop += topOf(inView) - before;
+  followNewest();
+  isLoadingOlder = false;
+  loadOlderNearTop();
+}
+
+async function loadOlderNearTop() {
+  if (isLoadingOlder || !current?.session?.hasOlder || messageList.scrollTop > 300) return;
+  isLoadingOlder = true;
+  // The messages arrive as a normal update.
+  await fetch("/older", { method: "POST", headers: { "x-plan-key": planKey } }).catch(() => {
+    isLoadingOlder = false;
+  });
+}
+
+function showApproval() {
+  const latest = current.messages.findLast((message) => message.type === "approve");
+  const isApproved = latest?.version === current.version;
+  approve.disabled = isApproved || Boolean(viewed);
+  approve.textContent = isApproved ? "You marked this plan as good" : "Plan looks good";
+  approveNote.textContent = isApproved
+    ? `To start building, tell the agent “go” ${current.isSharedChat ? "here or " : ""}in the terminal.`
+    : latest
+      ? "The plan changed since you marked it as good."
+      : "";
+  const open = questionsInPlan().filter(isOpen).length;
+  if (!isApproved && open > 0) approveNote.textContent = `${open} ${open === 1 ? "question is" : "questions are"} still open.`;
+}
+
+// The plan itself is only in an update when it changed.
+function showUpdate(update) {
+  const next = { ...current, ...update };
+  const planChanged = next.html !== current?.html;
+  const previousDemos = current?.demos;
+  const isFirst = !current;
+  current = next;
+  showStatus(agentState(current));
+  if (!viewed) {
+    if (planChanged) showPlan(current.html);
+    if (previousDemos) markChangedDemos(previousDemos);
+    showSteps();
+    name.textContent = document.title;
+    showDemos();
+    showAnswers();
+  }
+  showMessages();
+  showViewing();
+  if (isFirst) followAddress();
+}
+
+function connect() {
+  const events = new EventSource(`/events?key=${encodeURIComponent(planKey)}`);
+  events.addEventListener("message", (event) => showUpdate(JSON.parse(event.data)));
+  events.addEventListener("error", () => {
+    showStatus("offline");
+    // A reopened plan has a new address, and another program could answer at this one.
+    events.close();
+  });
+}
+
+function planSelection() {
+  if (viewed) return null;
+  // Chrome also reports text selected inside a text box, and that is not text of the plan.
+  if (document.activeElement?.matches("textarea")) return null;
+  const selection = document.getSelection();
+  const quote = selection.toString().trim();
+  if (!quote || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!plan.contains(range.commonAncestorContainer)) return null;
+  return { quote: quote.slice(0, 500), range };
+}
+
+document.addEventListener("selectionchange", () => {
+  const selected = planSelection();
+  selectButton.hidden = !selected;
+  if (!selected) return;
+  const { bottom, left } = selected.range.getBoundingClientRect();
+  selectButton.style.top = `${Math.min(bottom + 8, innerHeight - 48)}px`;
+  selectButton.style.left = `${Math.max(8, Math.min(left, innerWidth - 120))}px`;
+});
+document.addEventListener("scroll", () => (selectButton.hidden = true), { passive: true });
+
+// Without this, pressing the button would clear the selection before the click arrives.
+selectButton.addEventListener("pointerdown", (event) => event.preventDefault());
+selectButton.addEventListener("click", () => {
+  const selected = planSelection();
+  if (!selected) return;
+  const start = selected.range.startContainer;
+  const block = (start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement).closest(COMMENTABLE);
+  setCommentTarget({ ...describe(block), heading: headingsAbove(start, block), quote: selected.quote });
+  document.getSelection().removeAllRanges();
+});
+
+plan.addEventListener("click", (event) => {
+  const link = event.target.closest("a, area");
+  if (!link) return;
+  const target = link.getAttribute("href") ?? link.getAttribute("xlink:href") ?? "";
+  event.preventDefault();
+  if (target.startsWith("#")) return goToTarget(target);
+  if (/^https?:\/\//i.test(target)) window.open(target, "_blank", "noopener,noreferrer");
+});
+
+// This event does not bubble.
+plan.addEventListener("toggle", showDemos, { capture: true });
+
+// Chrome opens a connection to the form's address before the page policy blocks the request.
+plan.addEventListener("submit", (event) => event.preventDefault());
+
+pendingList.addEventListener("click", (event) => {
+  const decision = event.target.closest("button")?.dataset.decision;
+  if (!decision) return;
+  pendingList.hidePopover();
+  goToPart(questionsInPlan().find((question) => question.dataset.decision === decision));
+});
+checkpointList.addEventListener("click", (event) => {
+  const id = Number(event.target.closest("button")?.dataset.id);
+  if (!id) return;
+  checkpointList.hidePopover();
+  if (id === current.checkpoints.at(-1).id) showLatest();
+  else viewCheckpoint(id);
+});
+element("show-latest").addEventListener("click", showLatest);
+element("go-back").addEventListener("click", async () => {
+  if (await sendFeedback({ type: "restore", checkpoint: String(viewed.id) })) showLatest();
+});
+
+stepBar.addEventListener("click", (event) => {
+  const position = [...stepBar.children].indexOf(event.target.closest("button"));
+  goToStep((steps) => steps[position]);
+});
+back.addEventListener("click", () => goToStep((steps, from) => steps[from - 1]));
+next.addEventListener("click", () => goToStep((steps, from) => steps[from + 1]));
+openButton.addEventListener("click", () => {
+  const { blocks } = planSteps().find(({ key }) => key === shownStep);
+  // A question that is on the screen already is not the one they are looking for.
+  const isPassed = (question) =>
+    blocks.some((block) => block.contains(question))
+      ? question.getBoundingClientRect().top < innerHeight
+      : Boolean(question.compareDocumentPosition(blocks[0]) & Node.DOCUMENT_POSITION_FOLLOWING);
+  goToOpen(questionsInPlan().findLastIndex(isPassed));
+});
+
+context.querySelector("button").addEventListener("click", () => setCommentTarget(null));
+
+sendOnEnter(draft);
+
+composer.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = draft.value.trim();
+  if (!text) return;
+  const feedback = commentTarget ? { type: "comment", ...commentTarget, text } : { type: "message", text };
+  if (!(await sendFeedback(feedback))) return;
+  draft.value = "";
+  setCommentTarget(null);
+});
+
+approve.addEventListener("click", () => sendFeedback({ type: "approve", version: current.version }));
+
+// A link of the agent to a part of this plan stays on this page.
+messageList.addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  const url = link && new URL(link.href);
+  if (!url?.hash || url.origin !== location.origin || url.searchParams.get("key") !== planKey) return;
+  event.preventDefault();
+  goToTarget(url.hash);
+});
+window.addEventListener("hashchange", followAddress);
+
+messageList.addEventListener("scroll", () => {
+  const { scrollHeight, scrollTop, clientHeight } = messageList;
+  // The list also ends up short of its end when the working line takes some of its height.
+  const isAtEnd = scrollHeight - scrollTop - clientHeight < 40;
+  followsNewest = isAtEnd || (followsNewest && scrollTop >= lastScrollTop);
+  lastScrollTop = scrollTop;
+  loadOlderNearTop();
+});
+// The working line and the window change the height of the list.
+new ResizeObserver(followNewest).observe(messageList);
+
+setInterval(showWorkingLine, 1000);
+showNotice(SEND_HINT);
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Huy Session Handoff"
+  short_description: "Hand off to a fresh Claude session"
+policy:
+  allow_implicit_invocation: false

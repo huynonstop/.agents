@@ -1,0 +1,20 @@
+{
+  "id": "omp",
+  "name": "omp",
+  "enabled": true,
+  "verified": true,
+  "binary": "omp",
+  "install": "curl -fsSL https://omp.sh/install | sh (check the script at https://omp.sh/install first; it installs to ~/.local/bin)",
+  "detect": { "process": ["omp"], "env": ["OMPCODE"] },
+  "home": "~/.omp/agent",
+  "reads": { "instructions": "native", "skills": "native" },
+  "links": [],
+  "herdr": { "kind": "omp", "integration": true },
+  "headless": { "argv": ["omp", "-p", "{prompt}"], "writeArgs": [] },
+  "interactive": { "argv": ["omp"], "writeArgs": [] },
+  "notes": [
+    "Sets `CLAUDECODE=1` too, so `CLAUDECODE` alone never proves Claude Code.",
+    "Do not create `~/.omp/agent/AGENTS.md` (it would replace `~/.agents/AGENTS.md`) or add `claude` to `enabledProviders` (skills load twice).",
+    "Orca manages `~/.omp/agent/extensions/` files marked `@orca-managed-pi-extension`."
+  ]
+}

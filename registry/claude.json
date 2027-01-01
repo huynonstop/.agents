@@ -1,0 +1,22 @@
+{
+  "id": "claude",
+  "name": "Claude Code",
+  "enabled": true,
+  "verified": true,
+  "binary": "claude",
+  "install": "curl -fsSL https://claude.ai/install.sh | bash",
+  "detect": { "process": ["claude"], "env": ["CLAUDECODE"] },
+  "home": "~/.claude",
+  "reads": { "instructions": "link", "skills": "link" },
+  "links": [
+    { "path": "~/.claude/CLAUDE.md", "target": "AGENTS.md" },
+    { "path": "~/.claude/skills", "target": "skills" }
+  ],
+  "herdr": { "kind": "claude", "integration": true },
+  "headless": { "argv": ["claude", "-p", "{prompt}"], "writeArgs": ["--permission-mode", "acceptEdits"] },
+  "interactive": { "argv": ["claude"], "writeArgs": ["--permission-mode", "acceptEdits"] },
+  "notes": [
+    "Orca writes `hooks` and `statusLine` into `~/.claude/settings.json` (calling `~/.orca/agent-hooks/claude-*.sh`); change them in Orca's settings.",
+    "If Claude ignores the rules or skills, run `agents sync` before debugging anything else."
+  ]
+}

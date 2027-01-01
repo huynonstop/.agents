@@ -1,0 +1,106 @@
+<!-- An example plan in the middle of deciding. Keep the structure and replace the content. -->
+<h1>A calmer notes list</h1>
+<p>Notes are hard to scan, and one click deletes them for good. Afterwards the list is easy to read and nothing is lost by accident.</p>
+
+<section id="start">
+  <h2>Today and the goal</h2>
+  <p>Every note is a bordered line without a title or a date. The small x deletes at once.</p>
+  <div class="columns">
+    <iframe data-demo="before.demo.html" title="1. Before the plan" height="260"></iframe>
+    <iframe data-demo="goal.demo.html" title="3. Suggested change" height="260"></iframe>
+  </div>
+  <h3>What you asked for</h3>
+  <table>
+    <tr><th>What you asked for</th><th>Where it is</th></tr>
+    <tr><td>Notes are easy to scan</td><td><a href="#q1">Question 1</a></td></tr>
+    <tr><td>Nothing gets lost by accident</td><td>Questions <a href="#q2">2</a> and <a href="#q2a">2a</a></td></tr>
+    <tr><td>No packages</td><td><a href="#build">What will be built</a>, your rules</td></tr>
+    <tr><td>Sync between devices</td><td>Left out: you said later</td></tr>
+  </table>
+</section>
+
+<section id="q1">
+  <fieldset data-decision="q1" data-answer="cards">
+    <legend>1. Which layout?</legend>
+    <p>The list shows the first words of each note, for example “milk, eggs, call”. With 40 notes, you have to open several to find the right one.</p>
+    <label><input type="radio" value="cards" data-recommended> <strong>Cards.</strong> Easy to scan, but fewer notes fit on the screen.</label>
+    <label><input type="radio" value="rows"> <strong>Rows.</strong> More notes fit, but only the title shows.</label>
+  </fieldset>
+  <p>One column, newest first, because titles and dates need room.</p>
+  <h3>A mark for important notes</h3>
+  <iframe data-demo="before.demo.html" title="1. Before the plan" height="80"></iframe>
+  <p><strong>Different from 2:</strong> an important note has a colored edge on the left.</p>
+  <div class="columns">
+    <iframe data-demo="cards.demo.html" title="2. Latest approved" height="180"></iframe>
+    <iframe data-demo="cards-edge.demo.html" title="3. Suggested change" height="180"></iframe>
+  </div>
+  <fieldset data-decision="q1a">
+    <legend>1a. Take the new cards?</legend>
+    <label><input type="radio" value="take" data-recommended> <strong>Yes, take them.</strong> “Rent contract” is easy to find, but there is one more color.</label>
+    <label><input type="radio" value="keep"> <strong>No, keep the approved ones.</strong> Calmer, but an important note looks like any other.</label>
+  </fieldset>
+</section>
+
+<section id="q2">
+  <p><strong>Being worked on:</strong> the message with Undo. Nothing waits for you here yet.</p>
+  <fieldset data-decision="q2" data-answer="undo">
+    <legend>2. What happens when a note is deleted?</legend>
+    <p>A click on the small x deletes the note for good. It sits right beside the note, so “Rent contract” is gone after one slip.</p>
+    <label><input type="radio" value="undo" data-recommended> <strong>Undo.</strong> One click, and a mistake is easy to fix.</label>
+    <label><input type="radio" value="ask"> <strong>Ask first.</strong> Safer, but one more click every time.</label>
+  </fieldset>
+  <p>A note goes away at once and can be brought back.</p>
+</section>
+
+<section id="q2a">
+  <fieldset data-decision="q2a">
+    <legend>2a. How long does Undo stay on the screen?</legend>
+    <p>After you delete “Rent contract”, a small message offers Undo at the bottom. When the message goes away, so does the way back.</p>
+    <label><input type="radio" value="5s" data-recommended> <strong>5 seconds.</strong> Enough to notice a mistake, and gone before it is in the way.</label>
+    <label><input type="radio" value="stay"> <strong>Until you close it.</strong> Never missed, but it covers a note.</label>
+  </fieldset>
+  <p>New, from your answer to <a href="#q2">question 2</a>.</p>
+  <div class="columns">
+    <iframe data-demo="before.demo.html" title="1. Before the plan" height="110"></iframe>
+    <iframe data-demo="undo.demo.html" title="2. Latest approved: a message offers Undo" height="180"></iframe>
+  </div>
+  <div class="columns">
+    <iframe data-demo="undo-5s.demo.html" title="3A. My pick, unlike 2: the message goes away after 5 seconds" height="180"></iframe>
+    <iframe data-demo="undo-stay.demo.html" title="3B. Unlike 2: the message has a button to close it" height="180"></iframe>
+  </div>
+  <details>
+    <summary>How other apps do it</summary>
+    <p>Mail shows Undo for 10 seconds, and most phone apps for 3 to 5.</p>
+  </details>
+</section>
+
+<section id="q3">
+  <h2>3. How does search work?</h2>
+  <p>This waits for question 2a, because the Undo message and the search box need the same place.</p>
+</section>
+
+<section id="build">
+  <h2>What will be built</h2>
+  <p>A notes list that is easy to scan, and where a deleted note can come back.</p>
+  <ol>
+    <li>Show notes as cards, newest first.</li>
+    <li>Delete with Undo. The time depends on question 2a.</li>
+    <li>Search, as decided in question 3.</li>
+  </ol>
+  <h3>Your rules</h3>
+  <ul><li>No packages.</li></ul>
+  <h3>My own choices</h3>
+  <ul><li>Old notes without a date go last.</li></ul>
+  <h3>Left out</h3>
+  <ul><li>Sync between devices.</li></ul>
+  <h3>Cleanup</h3>
+  <ul>
+    <li>Delete the code of the old list.</li>
+    <li><code>README.md</code> says that a note is deleted at once. That becomes wrong.</li>
+    <li><code>docs/design.md</code> says that every note has a title. That is wrong already.</li>
+  </ul>
+  <h3>For another session</h3>
+  <ul><li>A faster start of the app. You noticed it while we talked about the list, and nothing was measured yet.</li></ul>
+  <h3>Done when</h3>
+  <ul><li>A deleted note comes back in its old place after Undo.</li></ul>
+</section>
