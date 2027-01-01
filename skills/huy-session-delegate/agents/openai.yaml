@@ -1,0 +1,5 @@
+interface:
+  display_name: "Huy Session Delegate"
+  short_description: "Delegate work to a peer Claude session"
+policy:
+  allow_implicit_invocation: false

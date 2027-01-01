@@ -1,0 +1,7 @@
+*.pyc
+/skills/synced/
+.DS_Store
+.trash
+/skills/**/evals/
+/evals/
+/.init/

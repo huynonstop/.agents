@@ -1,0 +1,19 @@
+{
+  "id": "agy",
+  "name": "Antigravity CLI",
+  "enabled": true,
+  "verified": true,
+  "binary": "agy",
+  "install": "Look up the current Antigravity CLI installer on https://antigravity.google; it installs agy to ~/.local/bin and adds that folder to PATH in ~/.zprofile",
+  "detect": { "process": ["agy"], "env": ["ANTIGRAVITY_AGENT"] },
+  "home": "~/.gemini/antigravity-cli",
+  "reads": { "instructions": "link", "skills": "native" },
+  "links": [{ "path": "~/.gemini/GEMINI.md", "target": "AGENTS.md" }],
+  "herdr": { "kind": "agy", "integration": false },
+  "headless": { "argv": ["agy", "-p", "{prompt}"], "writeArgs": ["--mode", "accept-edits"] },
+  "interactive": { "argv": ["agy"], "writeArgs": ["--mode", "accept-edits"] },
+  "notes": [
+    "Orca calls it `antigravity`. Config is split between `~/.gemini/antigravity-cli/` and `~/.gemini/config/`.",
+    "Reads `~/.agents/skills` itself but no global `AGENTS.md`; its global instructions file is `~/.gemini/GEMINI.md`."
+  ]
+}

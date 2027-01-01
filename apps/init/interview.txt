@@ -1,0 +1,263 @@
+# The interview that apps/init/init.sh walks through, one step at a time, top to bottom.
+# The workflow around it is skills/huy-setup/references/init.md.
+#
+# A step is "@step <id>" ... "@end". Fields, one per line, repeat a key to add lines:
+#   when:     sh condition; the step is asked only when it succeeds. `ans <step>` prints an earlier answer.
+#   check:    sh command; success means the step is already done, so it is recorded as "already" and not asked.
+#   question: the one question put to the user.
+#   context:  why it is asked, shown with the question.
+#   option:   <id> | <label> | <description>. The first option is the recommended one.
+#   multi:    yes when the user may pick several options (answered comma-separated).
+#   do <id>:  what the agent does after the user picks <id>. "do *" covers options without their own line.
+#   verify:   sh command that `answer` runs before recording ($ANSWER holds the choice). Skipped for skip and later.
+# Helpers for when/check/verify (node_ok, home_unlinked, registry_missing_binaries, ...) are defined in init.sh.
+
+@step mode
+question: Is this the new computer you are setting up, or the old computer you want to copy?
+context: A new computer is set up from ~/.agents. An old computer first saves what is not in ~/.agents yet (config files, package list) into it, so a new one can copy it.
+option: new | New computer | Set this computer up from ~/.agents
+option: old | Old computer | Save this computer's setup into ~/.agents so another computer can copy it
+do *: Nothing to do. Record the answer; the following questions depend on it.
+@end
+
+# ---------------------------------------------------------------- old computer
+
+@step old-packages
+when: [ "$(ans mode)" = old ] && command -v brew
+question: Save this computer's Homebrew package list to ~/.agents/machine/Brewfile?
+context: The new computer installs the same tools and apps from this list. It is rewritten from scratch each time.
+option: yes | Save it | Run brew bundle dump into ~/.agents/machine/Brewfile
+option: skip | Skip | Keep the current list, or none
+do yes: mkdir -p "$AGENTS_HOME/machine" && brew bundle dump --file="$AGENTS_HOME/machine/Brewfile" --force --describe. Then show the user how many brew and cask lines it has, point out entries that look work-only or private, and delete the ones the user names.
+verify: [ -s "$AGENTS_HOME/machine/Brewfile" ]
+@end
+
+@step old-config-files
+when: [ "$(ans mode)" = old ]
+question: Which config files should move into ~/.agents so a new computer gets them?
+context: Each file moves to ~/.agents/machine/home/<same path> and a symlink takes its place, the way ~/.claude/CLAUDE.md already points into ~/.agents. There stays one copy to edit.
+multi: yes
+option: shell | zsh | ~/.zshrc, ~/.zprofile, ~/.zshenv
+option: terminal | Terminal stack | ~/.config/ghostty, ~/.config/herdr/config.toml, ~/.config/zellij/config.kdl
+option: tools | CLI tool configs | ~/.config/biome/biome.json, ~/.config/atuin/config.toml
+option: git | git | ~/.gitconfig and ~/.config/git/ignore (they hold your name and email)
+option: skip | None | Keep config files out of ~/.agents
+do *: For each file in the chosen groups that exists and is not a symlink yet: 1. Scan it with grep -nE '(TOKEN|SECRET|PASSWORD|API_KEY|PRIVATE_KEY|BEARER)' and stop to show the user any match before going on. 2. Move it to "$AGENTS_HOME/machine/home/<path relative to $HOME>". 3. Symlink the old path to the new one. 4. Append the relative path to "$AGENTS_HOME/machine/home.list". 5. Prove the tool still reads it (zsh -n ~/.zshrc, ghostty +validate-config, herdr server reload-config). Never capture auth files such as ~/.config/gh/hosts.yml, ~/.ssh or ~/.netrc.
+verify: [ -s "$AGENTS_HOME/machine/home.list" ] && [ -z "$(home_unlinked)" ]
+@end
+
+@step old-nvim
+when: [ "$(ans mode)" = old ] && [ -d "$HOME/.config/nvim/.git" ]
+check: git -C "$HOME/.config/nvim" remote get-url origin
+question: Your AstroNvim config is its own git repo with no remote. How should a new computer get it?
+context: ~/.agents cannot hold a second git repo inside it, so AstroNvim travels on its own.
+option: later | Push it to a remote later | The new-computer interview asks for its URL
+option: snapshot | Copy it into ~/.agents | A copy without .git, linked on the new computer; history stays only here
+option: skip | Leave it | The new computer starts from the AstroNvim template
+do later: Tell the user: commit the 5 or so pending changes in ~/.config/nvim and push it to a private repo when ready.
+do snapshot: Copy ~/.config/nvim without its .git folder to "$AGENTS_HOME/machine/home/.config/nvim" (rsync -a --exclude .git) and append .config/nvim to "$AGENTS_HOME/machine/home.list". Leave the original folder as it is.
+verify: [ -d "$AGENTS_HOME/machine/home/.config/nvim" ]
+@end
+
+@step old-remote
+when: [ "$(ans mode)" = old ]
+check: git -C "$AGENTS_HOME" remote get-url origin
+question: ~/.agents has no git remote, so a new computer cannot clone it. Add one now?
+option: later | Later | You add the remote yourself
+option: github | Private GitHub repo | The agent creates it with gh and pushes, after you approve the exact command
+do github: Check gh auth status. Show the user the command gh repo create <name> --private --source "$AGENTS_HOME" --remote origin --push and run it only after they approve it.
+verify: git -C "$AGENTS_HOME" remote get-url origin
+@end
+
+@step old-commit
+when: [ "$(ans mode)" = old ]
+check: [ -z "$(git -C "$AGENTS_HOME" status --porcelain -- machine)" ]
+question: Commit what was saved under ~/.agents/machine?
+option: yes | Commit it | The agent shows the staged files first
+option: skip | Not now | Leave it uncommitted
+do yes: git -C "$AGENTS_HOME" add machine, show the user git diff --cached --stat, then commit with a message in the repo's style. Push only if the user asks.
+verify: [ -z "$(git -C "$AGENTS_HOME" status --porcelain -- machine)" ]
+@end
+
+# ---------------------------------------------------------------- new computer
+
+@step new-repo
+when: [ "$(ans mode)" = new ]
+check: git -C "$AGENTS_HOME" rev-parse --is-inside-work-tree
+question: ~/.agents is here but is not a git clone. Replace it with a clone so it can pull updates?
+context: A copied folder works, but it cannot pull changes made on other computers.
+option: clone | Clone it | You give the remote URL; the current folder is kept as ~/.agents.pre-init
+option: keep | Keep the copy | Go on without git
+do clone: Ask the user for the URL. mv "$AGENTS_HOME" "$AGENTS_HOME.pre-init", git clone <url> "$AGENTS_HOME", then copy "$AGENTS_HOME.pre-init/.init" back so the answers survive.
+verify: git -C "$AGENTS_HOME" rev-parse --is-inside-work-tree
+@end
+
+@step new-homebrew
+when: [ "$(ans mode)" = new ] && [ "$OS" != other ]
+check: command -v brew
+question: Install Homebrew? The old computer installed almost every tool with it.
+context: It works on macOS, Linux and WSL. The installer asks for your password once.
+option: yes | Install Homebrew | Official installer from brew.sh
+option: skip | Skip | Install tools another way
+do yes: On macOS run xcode-select --install first if git is missing. Run /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" in a terminal the user can type their password into. Then add eval "$(<brew prefix>/bin/brew shellenv)" to ~/.zprofile (macOS) or ~/.profile (Linux), unless linked config files will do it.
+verify: command -v brew
+@end
+
+@step new-config-files
+when: [ "$(ans mode)" = new ] && [ -n "$(home_list)" ]
+check: [ -z "$(home_unlinked)" ]
+question: Link the config files saved from the old computer into place?
+context: They are listed in ~/.agents/machine/home.list. A file already in the way is kept as <name>.pre-init.
+option: all | Link them all | Every path in home.list
+option: choose | Choose | The agent lists them and asks which
+option: skip | Skip | Keep this computer's own config files
+do *: For each chosen path in home.list: if "$HOME/<path>" exists and is not the right symlink, move it to "$HOME/<path>.pre-init"; create the parent folder; ln -s "$AGENTS_HOME/machine/home/<path>" "$HOME/<path>". Then grep the linked files for the old home folder (for example /Users/<old name>) and tell the user if it differs from $HOME here.
+verify: [ "$ANSWER" = choose ] || [ -z "$(home_unlinked)" ]
+@end
+
+@step new-node
+when: [ "$(ans mode)" = new ]
+check: node_ok
+question: Install Node the way the old computer has it, nvm 0.40.3 with Node 22?
+context: The agent registry CLI and the interactive plan page run on Node 18 or newer.
+option: nvm | nvm and Node 22 | Same as the old computer
+option: brew | Homebrew node | One global version, simpler
+option: skip | Skip | Agents sync and the plan page will not work yet
+do nvm: curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash, then . "$HOME/.nvm/nvm.sh" && nvm install 22 && nvm alias default 22. If ~/.zprofile is linked from the old computer it already loads nvm.
+do brew: brew install node
+verify: node_ok
+@end
+
+@step new-packages
+when: [ "$(ans mode)" = new ] && command -v brew && [ -s "$AGENTS_HOME/machine/Brewfile" ]
+check: brew bundle check --file="$AGENTS_HOME/machine/Brewfile"
+question: Install the packages from the old computer's Brewfile?
+context: It holds every Homebrew tool and app the old computer had, including the terminal stack and casks.
+option: all | Everything | brew bundle install with the saved Brewfile
+option: core | Only what the skills use | herdr, neovim, lazygit, yazi and the search tools
+option: skip | Skip | Install nothing now
+do all: brew bundle install --file="$AGENTS_HOME/machine/Brewfile". On Linux and WSL casks fail, which is expected; report which lines failed.
+do core: brew install herdr neovim lazygit yazi ripgrep fd fzf zoxide jq gh git-delta
+verify: if [ "$ANSWER" = all ]; then brew bundle check --file="$AGENTS_HOME/machine/Brewfile" || [ "$OS" != darwin ]; else command -v herdr && command -v nvim && command -v rg; fi
+@end
+
+@step new-core-tools
+when: [ "$(ans mode)" = new ] && command -v brew && [ ! -s "$AGENTS_HOME/machine/Brewfile" ]
+check: command -v herdr && command -v nvim && command -v lazygit && command -v yazi && command -v rg && command -v jq && command -v gh
+question: No Brewfile was saved from the old computer. Install the tools the skills in ~/.agents use?
+option: core | Install them | herdr, neovim, lazygit, yazi, ripgrep, fd, fzf, zoxide, jq, gh, git-delta
+option: skip | Skip | Install nothing now
+do core: brew install herdr neovim lazygit yazi ripgrep fd fzf zoxide jq gh git-delta
+verify: command -v herdr && command -v nvim && command -v rg
+@end
+
+@step new-apps
+when: [ "$(ans mode)" = new ] && [ "$OS" = darwin ]
+check: [ -d /Applications/Orca.app ] && [ -d /Applications/Ghostty.app ]
+question: Which desktop apps should be installed?
+context: Orca is the main place agents run. Ghostty is the terminal that hosts herdr.
+multi: yes
+option: orca | Orca | Latest orca-macos-<arm64 or x64>.dmg from github.com/stablyai/orca/releases
+option: ghostty | Ghostty | brew install --cask ghostty
+option: font | JetBrains Mono Nerd Font | brew install --cask font-jetbrains-mono-nerd-font, used by the Ghostty config
+option: skip | None | Install them later
+do orca: Download the dmg matching uname -m from the latest release at https://github.com/stablyai/orca/releases, open it, copy Orca.app to /Applications, then ask the user to open Orca once and finish its first-run screen.
+do ghostty: brew install --cask ghostty
+do font: brew install --cask font-jetbrains-mono-nerd-font
+verify: for app in $(printf '%s' "$ANSWER" | tr ',' ' '); do case $app in orca) [ -d /Applications/Orca.app ] || exit 1 ;; ghostty) [ -d /Applications/Ghostty.app ] || exit 1 ;; font) ls "$HOME"/Library/Fonts/JetBrainsMonoNerd* >/dev/null 2>&1 || exit 1 ;; esac; done
+@end
+
+@step new-agent-clis
+when: [ "$(ans mode)" = new ]
+check: [ -z "$(registry_missing_binaries)" ]
+question: Install the coding agent CLIs registered in ~/.agents/registry?
+context: Each registry/<id>.json has an "install" line saying how that agent is installed. Installers are curl | sh scripts from the vendor.
+option: all | All of them | Every enabled agent that is missing
+option: choose | Choose | The agent lists the missing ones and asks which
+option: skip | Skip | Install none now
+do *: For each chosen missing agent, read "install" in "$AGENTS_HOME/registry/<id>.json", show the user the command, and run it after they approve. If an install line says to look something up, find the vendor's current official command first and show its source.
+verify: [ "$ANSWER" = choose ] || [ -z "$(registry_missing_binaries)" ]
+@end
+
+@step new-logins
+when: [ "$(ans mode)" = new ] && [ "$(registry_missing_binaries | wc -l)" -lt "$(registry_files | wc -l)" ]
+question: Sign in to each agent and GitHub now? Only you can do this part.
+context: The agent shows the command for each one; you run it and finish in the browser.
+option: now | Sign in now | The agent lists the commands and waits
+option: later | Later | Agents will ask when first started
+do now: List one line per installed agent: claude (start it, then /login), droid (start it, it opens the browser), omp (start it, then /login), agy (agy login), and gh auth login. Wait until the user says they are done. Never ask for or handle a password or token yourself.
+@end
+
+@step new-agent-links
+when: [ "$(ans mode)" = new ] && node_ok
+check: registry_links_ok
+question: Create the links the agents need to read ~/.agents (agents sync)?
+context: Claude Code reads ~/.agents through ~/.claude/CLAUDE.md and ~/.claude/skills, and agy through ~/.gemini/GEMINI.md. The registry lists them all.
+option: yes | Create them | node ~/.agents/apps/agent-registry/agents.mjs sync
+option: skip | Skip | Agents that need links will not see your rules and skills
+do yes: node "$AGENTS_HOME/apps/agent-registry/agents.mjs" sync. If it reports EXISTS_NOT_SYMLINK, show the user that file and run sync --force only after they agree, because it replaces the file.
+verify: registry_links_ok
+@end
+
+@step new-herdr-integrations
+when: [ "$(ans mode)" = new ] && command -v herdr
+check: [ -z "$(herdr_integrations_missing)" ]
+question: Install herdr's integrations for the agents that use them?
+context: They let herdr show each agent's state and resume its session after a restart. The registry marks which agents want one.
+option: yes | Install them | herdr integration install <kind> for each
+option: skip | Skip | herdr still runs the agents, without state or resume
+do yes: For each kind printed by the herdr_integrations_missing check, run herdr integration install <kind>.
+verify: [ -z "$(herdr_integrations_missing)" ]
+@end
+
+@step new-claude-hook
+when: [ "$(ans mode)" = new ] && command -v claude
+check: grep -q 'interactive-plan/live.sh' "$HOME/.claude/settings.json"
+question: Add the Claude Code hook that streams messages to the plan page?
+context: Without it the plan page shows each Claude message only once it is complete. It lives in ~/.claude/settings.json, which ~/.agents does not hold.
+option: yes | Add it | Back up settings.json, then add the hook
+option: skip | Skip | The plan page still works, without live text
+do yes: cp ~/.claude/settings.json ~/.claude/settings.json.pre-init (create {} first if missing), then set .hooks.MessageDisplay to [{"hooks":[{"type":"command","command":"sh ~/.agents/apps/interactive-plan/live.sh"}]}], keeping every other key. Validate the file is still JSON.
+verify: grep -q 'interactive-plan/live.sh' "$HOME/.claude/settings.json"
+@end
+
+@step new-nvim
+when: [ "$(ans mode)" = new ] && command -v nvim
+check: [ -e "$HOME/.config/nvim" ]
+question: How should the AstroNvim config arrive?
+option: clone | Clone my config | You give the URL of your AstroNvim repo
+option: template | Fresh template | git clone https://github.com/AstroNvim/template, without its history
+option: skip | Skip | No Neovim config for now
+do clone: Ask for the URL, then git clone <url> ~/.config/nvim.
+do template: git clone --depth 1 https://github.com/AstroNvim/template ~/.config/nvim && rm -rf ~/.config/nvim/.git
+verify: [ -d "$HOME/.config/nvim" ]
+@end
+
+@step new-orca
+when: [ "$(ans mode)" = new ] && [ -d /Applications/Orca.app ]
+question: Finish the Orca setup? Its settings live inside the app, so part of this is for you.
+context: The agent refreshes the Orca skill stubs in ~/.agents; you set the app's own choices.
+option: yes | Do it now | Agent refreshes the stubs, then gives you a short checklist
+option: later | Later | Skip for now
+do yes: From an Orca terminal (orca on PATH) run bash "$AGENTS_HOME/skills/huy-setup/scripts/refresh_orca_stubs.sh" and report any stub it updated. Then give the user this checklist: in Orca's settings pick Claude as the default agent, sign in to any managed accounts, and turn agent hooks on (check with orca agent hooks status).
+verify: command -v orca
+@end
+
+@step new-shell
+when: [ "$(ans mode)" = new ]
+check: login_shell_has node && login_shell_has brew
+question: A new terminal does not find node or brew yet. Fix the shell startup files?
+context: Installers add lines to ~/.zprofile or ~/.profile. Linked config files from the old computer usually cover this already.
+option: yes | Fix them | Add the missing brew shellenv and nvm lines
+option: skip | Skip | Fix them yourself
+do yes: Find which of brew and node a login shell misses (run $SHELL -lic 'command -v brew node'), add only the missing line (brew shellenv, or the nvm loader) to ~/.zprofile for zsh or ~/.profile otherwise, and show the user the lines added. If that file is linked into ~/.agents, say that the change will reach other computers too.
+verify: login_shell_has node && login_shell_has brew
+@end
+
+@step new-health-check
+when: [ "$(ans mode)" = new ]
+question: Run the final health check and go through what is left?
+option: yes | Run it | agents doctor plus the interview status
+option: skip | Skip | Finish now
+do yes: Run node "$AGENTS_HOME/apps/agent-registry/agents.mjs" doctor and sh "$AGENTS_HOME/apps/init/init.sh" status. Tell the user, worst first, every WARN line and every skipped step, each with the command that would fix it.
+@end
